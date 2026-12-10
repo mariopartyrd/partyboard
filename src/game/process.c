@@ -68,6 +68,21 @@ static void UnlinkProcess(Process **root, Process *process)
     }
 }
 
+#ifdef TARGET_PC
+// On GC `HuPrcCreate` puts `func` into LR in the jump buffer.
+// Functions that return without calling `HuPrcEnd` execute `blr`,
+// starting the function from the top again. `ProcessEntry` loops
+// `func` to prevent libco walking off the end and crashing,
+// matching GC behavior.
+static void ProcessEntry(void)
+{
+    void (*func)(void) = processcur->func;
+    while (1) {
+        func();
+    }
+}
+#endif
+
 Process *HuPrcCreate(void (*func)(void), u16 prio, u32 stack_size, s32 extra_size)
 {
     Process *process;
@@ -94,7 +109,8 @@ Process *HuPrcCreate(void (*func)(void), u16 prio, u32 stack_size, s32 extra_siz
     process->prio = prio;
     process->sleep_time = 0;
 #ifdef TARGET_PC
-    process->thread = co_create(stack_size, func);
+    process->func = func;
+    process->thread = co_create(stack_size, ProcessEntry);
 #else
     process->base_sp = ((uintptr_t)HuMemMemoryAlloc(heap, stack_size, FAKE_RETADDR)) + stack_size - 8;
     gcsetjmp(&process->jump);
