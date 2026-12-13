@@ -32,6 +32,7 @@ typedef struct process {
     s32 sleep_time;
 #ifdef TARGET_PC
     cothread_t thread;
+    void (*func)(void);
 #else
     uintptr_t base_sp;
     jmp_buf jump;
